@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
+@import 'bootstrap-icons/font/bootstrap-icons.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -8,10 +9,20 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+    --font-sans: 'Inter', ui-sans-serif, 'Segoe UI', sans-serif;
+
+    --color-esp-primary: #ec642f;
+    --color-esp-dark: #211a17;
+    --color-esp-cream: #fff8f1;
+    --color-esp-paper: #ffffff;
+    --color-esp-soft: #fff0e3;
+    --color-esp-muted: #756b65;
+    --color-esp-green: #247349;
+    --color-esp-red: #b33d35;
+
+    --radius-esp: 22px;
+    --radius-esp-card: 20px;
+    --radius-esp-btn: 14px;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -135,6 +146,10 @@
 @layer base {
     * {
         @apply border-border outline-ring/50;
+    }
+
+    html {
+        overflow-y: scroll;
     }
 
     body {
