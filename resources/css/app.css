@@ -19,6 +19,9 @@
     --color-esp-muted: #756b65;
     --color-esp-green: #247349;
     --color-esp-red: #b33d35;
+    --color-esp-primary-dark: #bb4219;
+    --color-esp-border: #f0e7df;
+    --color-esp-page: #f7f1eb;
 
     --radius-esp: 22px;
     --radius-esp-card: 20px;
@@ -143,6 +146,14 @@
     --sidebar-ring: oklch(0.439 0 0);
 }
 
+@utility no-scrollbar {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
@@ -155,4 +166,71 @@
     body {
         @apply bg-background text-foreground;
     }
+        :where(a, button, input, select, textarea):focus-visible {
+        outline: 3px solid rgb(236 100 47 / 0.25);
+        outline-offset: 2px;
+    }
+
+    /* ───── Liquid Glass (opcional): se activa con la clase .glass en <html> ───── */
+.esp-orbs {
+    display: none;
+}
+
+.glass body {
+    background: linear-gradient(160deg, #ffe6cf 0%, #ffd2b8 45%, #f8b494 100%) fixed;
+}
+
+.glass .esp-page {
+    background: transparent;
+}
+
+.glass .esp-orbs {
+    display: block;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.esp-orbs span {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(60px);
+}
+
+.esp-orbs .orb-a { top: -80px; right: -60px; width: 380px; height: 380px; background: #ec642f; opacity: 0.35; }
+.esp-orbs .orb-b { bottom: 8%; left: -90px; width: 320px; height: 320px; background: #ffb347; opacity: 0.45; }
+.esp-orbs .orb-c { top: 40%; right: 10%; width: 260px; height: 260px; background: #ff8a7a; opacity: 0.3; }
+
+.glass .esp-glass {
+    background: rgb(255 255 255 / 0.4);
+    border-color: rgb(255 255 255 / 0.7);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.9),
+        inset 0 -1px 0 rgb(255 255 255 / 0.25),
+        0 10px 30px rgb(160 70 20 / 0.12);
+}
+
+/* La navegación inferior flota como cápsula */
+.glass .esp-float {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    border-width: 1px;
+    border-radius: 28px;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+    .glass .esp-glass { background: rgb(255 255 255 / 0.92); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .glass .esp-glass {
+        background: rgb(255 255 255 / 0.95);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}   
 }

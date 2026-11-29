@@ -1,27 +1,20 @@
+
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import { store } from '@/routes/login';
-import { request } from '@/routes/password';
+import { Form, Head, Link } from '@inertiajs/vue3'
+import { store } from '@/routes/login'
+import { request } from '@/routes/password'
 
 defineOptions({
     layout: {
         title: 'Log in to your account',
         description: 'Enter your email and password below to log in',
     },
-});
+})
 
 defineProps<{
-    status?: string;
-    canResetPassword: boolean;
-}>();
+    status?: string
+    canResetPassword: boolean
+}>()
 </script>
 
 <template>
@@ -41,61 +34,93 @@ defineProps<{
         class="flex flex-col gap-6"
     >
         <div class="grid gap-6">
+            <!-- Correo electrónico -->
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
+                <label for="email" class="text-sm font-medium">
+                    Email address
+                </label>
+
+                <input
                     id="email"
                     type="email"
                     name="email"
                     required
-                    v-focus
+                    autofocus
                     :tabindex="1"
                     autocomplete="email"
                     placeholder="email@example.com"
+                    class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError :message="errors.email" />
+
+                <p v-if="errors.email" class="text-sm text-red-500">
+                    {{ errors.email }}
+                </p>
             </div>
 
+            <!-- Contraseña -->
             <div class="grid gap-2">
                 <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
-                    <TextLink
+                    <label for="password" class="text-sm font-medium">
+                        Password
+                    </label>
+
+                    <Link
                         v-if="canResetPassword"
                         :href="request()"
-                        class="text-sm"
+                        class="text-sm underline underline-offset-4 hover:opacity-75"
                         :tabindex="5"
                     >
                         Forgot your password?
-                    </TextLink>
+                    </Link>
                 </div>
-                <PasswordInput
+
+                <input
                     id="password"
+                    type="password"
                     name="password"
                     required
                     :tabindex="2"
                     autocomplete="current-password"
                     placeholder="Password"
+                    class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError :message="errors.password" />
+
+                <p v-if="errors.password" class="text-sm text-red-500">
+                    {{ errors.password }}
+                </p>
             </div>
 
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>Remember me</span>
-                </Label>
+            <!-- Recordar sesión -->
+            <div class="flex items-center gap-3">
+                <input
+                    id="remember"
+                    type="checkbox"
+                    name="remember"
+                    value="1"
+                    :tabindex="3"
+                    class="h-4 w-4 rounded border-input accent-primary"
+                />
+
+                <label for="remember" class="text-sm font-medium">
+                    Remember me
+                </label>
             </div>
 
-            <Button
+            <!-- Enviar formulario -->
+            <button
                 type="submit"
-                class="mt-4 w-full"
+                class="mt-4 flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 :tabindex="4"
                 :disabled="processing"
                 data-test="login-button"
             >
-                <Spinner v-if="processing" />
-                Log in
-            </Button>
+                <span
+                    v-if="processing"
+                    class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+                />
+
+                {{ processing ? 'Logging in...' : 'Log in' }}
+            </button>
         </div>
     </Form>
 </template>

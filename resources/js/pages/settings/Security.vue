@@ -1,19 +1,14 @@
+
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/Heading.vue';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/security';
+import { Form, Head } from '@inertiajs/vue3'
+import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController'
+import { edit } from '@/routes/security'
 
-// oxfmt-ignore
 type Props = {
-    passwordRules: string;
-};
+    passwordRules: string
+}
 
-const props = defineProps<Props>();
+const props = defineProps<Props>()
 
 defineOptions({
     layout: {
@@ -24,7 +19,7 @@ defineOptions({
             },
         ],
     },
-});
+})
 </script>
 
 <template>
@@ -33,17 +28,17 @@ defineOptions({
     <h1 class="sr-only">Security settings</h1>
 
     <div class="space-y-6">
-        <Heading
-            variant="small"
-            title="Update password"
-            description="Ensure your account is using a long, random password to stay secure"
-        />
+        <div>
+            <h2 class="text-lg font-medium">Update password</h2>
+
+            <p class="text-sm text-muted-foreground">
+                Ensure your account is using a long, random password to stay secure.
+            </p>
+        </div>
 
         <Form
             v-bind="SecurityController.update.form()"
-            :options="{
-                preserveScroll: true,
-            }"
+            :options="{ preserveScroll: true }"
             reset-on-success
             :reset-on-error="[
                 'password',
@@ -53,51 +48,81 @@ defineOptions({
             class="space-y-6"
             v-slot="{ errors, processing }"
         >
+            <!-- Contraseña actual -->
             <div class="grid gap-2">
-                <Label for="current_password">Current password</Label>
-                <PasswordInput
+                <label for="current_password" class="text-sm font-medium">
+                    Current password
+                </label>
+
+                <input
                     id="current_password"
+                    type="password"
                     name="current_password"
-                    class="mt-1 block w-full"
+                    required
                     autocomplete="current-password"
                     placeholder="Current password"
+                    class="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError :message="errors.current_password" />
+
+                <p v-if="errors.current_password" class="text-sm text-red-500">
+                    {{ errors.current_password }}
+                </p>
             </div>
 
+            <!-- Nueva contraseña -->
             <div class="grid gap-2">
-                <Label for="password">New password</Label>
-                <PasswordInput
+                <label for="password" class="text-sm font-medium">
+                    New password
+                </label>
+
+                <input
                     id="password"
+                    type="password"
                     name="password"
-                    class="mt-1 block w-full"
+                    required
                     autocomplete="new-password"
                     placeholder="New password"
                     :passwordrules="props.passwordRules"
+                    class="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError :message="errors.password" />
+
+                <p v-if="errors.password" class="text-sm text-red-500">
+                    {{ errors.password }}
+                </p>
             </div>
 
+            <!-- Confirmar contraseña -->
             <div class="grid gap-2">
-                <Label for="password_confirmation">Confirm password</Label>
-                <PasswordInput
+                <label for="password_confirmation" class="text-sm font-medium">
+                    Confirm password
+                </label>
+
+                <input
                     id="password_confirmation"
+                    type="password"
                     name="password_confirmation"
-                    class="mt-1 block w-full"
+                    required
                     autocomplete="new-password"
                     placeholder="Confirm password"
                     :passwordrules="props.passwordRules"
+                    class="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError :message="errors.password_confirmation" />
+
+                <p v-if="errors.password_confirmation" class="text-sm text-red-500">
+                    {{ errors.password_confirmation }}
+                </p>
             </div>
 
+            <!-- Guardar cambios -->
             <div class="flex items-center gap-4">
-                <Button
+                <button
+                    type="submit"
                     :disabled="processing"
                     data-test="update-password-button"
+                    class="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
                 >
-                    Save
-                </Button>
+                    {{ processing ? 'Saving...' : 'Save' }}
+                </button>
             </div>
         </Form>
     </div>

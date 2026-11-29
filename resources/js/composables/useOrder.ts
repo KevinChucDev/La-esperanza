@@ -1,0 +1,175 @@
+import { computed, ref, watch } from 'vue'
+import type { Extra, OrderItem, Product, Variant } from '@/types/esp'
+import { formatPrice } from '@/lib/formatPrice'
+
+const STORAGE_KEY = 'esp_order_items'
+export const MAX_ORDER_ITEM_QUANTITY = 20
+
+function loadInitialItems(): OrderItem[] {
+    if (typeof window === 'undefined') {
+        return []
+    }
+
+    try {
+        const raw = window.localStorage.getItem(STORAGE_KEY)
+        if (!raw) {
+            return []
+        }
+
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? parsed : []
+    } catch {
+        return []
+    }
+}
+
+const orderItems = ref<OrderItem[]>(loadInitialItems())
+
+watch(
+    orderItems,
+    (items) => {
+        if (typeof window === 'undefined') {
+            return
+        }
+
+        try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+        } catch {
+            // Ignora errores de cuota o modo privado
+        }
+    },
+    { deep: true }
+)
+
+export function calculateUnitPrice(
+    product: Product,
+    variant: Variant,
+    extras: Extra[]
+): number {
+    const extrasTotal = extras.reduce((sum, extra) => sum + extra.price, 0)
+    return Math.max(0, product.price + variant.delta + extrasTotal)
+}
+
+function createOrderItemId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID()
+    }
+
+    return `esp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function useOrder() {
+    const totalUnits = computed(() =>
+        orderItems.value.reduce((sum, item) => sum + item.quantity, 0)
+    )
+
+    const subtotal = computed(() =>
+        orderItems.value.reduce(
+            (sum, item) => sum + item.unitPrice * item.quantity,
+            0
+        )
+    )
+
+    const formattedSubtotal = computed(() => formatPrice(subtotal.value))
+
+    function getReservedQuantity(productId: number, excludeIndex?: number): number {
+        return orderItems.value.reduce((sum, item, index) => {
+            if (excludeIndex !== undefined && index === excludeIndex) {
+                return sum
+            }
+
+            return item.product.id === productId ? sum + item.quantity : sum
+        }, 0)
+    }
+
+    function getMaxAllowedQuantity(product: Product, excludeIndex?: number): number {
+        const remainingStock = Math.max(
+            0,
+            product.stock - getReservedQuantity(product.id, excludeIndex)
+        )
+        return Math.min(MAX_ORDER_ITEM_QUANTITY, remainingStock)
+    }
+
+    function addItem(
+        product: Product,
+        variant: Variant,
+        extras: Extra[] = [],
+        quantity = 1
+    ): boolean {
+        const maxAllowed = getMaxAllowedQuantity(product)
+        if (maxAllowed <= 0) {
+            return false
+        }
+
+        const safeQuantity = Math.min(Math.max(1, quantity), maxAllowed)
+        const unitPrice = calculateUnitPrice(product, variant, extras)
+
+        orderItems.value.push({
+            id: createOrderItemId(),
+            product,
+            variant,
+            extras,
+            quantity: safeQuantity,
+            unitPrice
+        })
+
+        return true
+    }
+
+    function updateItem(
+        index: number,
+        product: Product,
+        variant: Variant,
+        extras: Extra[] = [],
+        quantity = 1
+    ): boolean {
+        if (index < 0 || index >= orderItems.value.length) {
+            return false
+        }
+
+        const current = orderItems.value[index]
+        const maxAllowed = getMaxAllowedQuantity(product, index)
+        if (maxAllowed <= 0) {
+            return false
+        }
+
+        const safeQuantity = Math.min(Math.max(1, quantity), maxAllowed)
+        const unitPrice = calculateUnitPrice(product, variant, extras)
+
+        orderItems.value[index] = {
+            id: current.id,
+            product,
+            variant,
+            extras,
+            quantity: safeQuantity,
+            unitPrice
+        }
+
+        return true
+    }
+
+    function removeItem(index: number): void {
+        if (index < 0 || index >= orderItems.value.length) {
+            return
+        }
+
+        orderItems.value.splice(index, 1)
+    }
+
+    function clearOrder(): void {
+        orderItems.value = []
+    }
+
+    return {
+        orderItems,
+        totalUnits,
+        subtotal,
+        formattedSubtotal,
+        getReservedQuantity,
+        getMaxAllowedQuantity,
+        addItem,
+        updateItem,
+        removeItem,
+        clearOrder
+    }
+}

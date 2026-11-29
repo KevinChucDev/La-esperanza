@@ -1,28 +1,23 @@
+
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import { ref } from 'vue';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import { update } from '@/routes/password';
+import { Form, Head } from '@inertiajs/vue3'
+import { ref } from 'vue'
+import { update } from '@/routes/password'
 
 defineOptions({
     layout: {
         title: 'Reset password',
         description: 'Please enter your new password below',
     },
-});
+})
 
 const props = defineProps<{
-    token: string;
-    email: string;
-    passwordRules: string;
-}>();
+    token: string
+    email: string
+    passwordRules: string
+}>()
 
-const inputEmail = ref(props.email);
+const inputEmail = ref(props.email)
 </script>
 
 <template>
@@ -30,61 +25,91 @@ const inputEmail = ref(props.email);
 
     <Form
         v-bind="update.form()"
-        :transform="(data) => ({ ...data, token, email })"
+        :transform="(data) => ({ ...data, token: props.token, email: inputEmail })"
         :reset-on-success="['password', 'password_confirmation']"
         v-slot="{ errors, processing }"
     >
         <div class="grid gap-6">
+            <!-- Correo electrónico -->
             <div class="grid gap-2">
-                <Label for="email">Email</Label>
-                <Input
+                <label for="email" class="text-sm font-medium">
+                    Email
+                </label>
+
+                <input
                     id="email"
                     type="email"
                     name="email"
                     autocomplete="email"
                     v-model="inputEmail"
-                    class="mt-1 block w-full"
                     readonly
+                    class="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError :message="errors.email" class="mt-2" />
+
+                <p v-if="errors.email" class="text-sm text-red-500">
+                    {{ errors.email }}
+                </p>
             </div>
 
+            <!-- Nueva contraseña -->
             <div class="grid gap-2">
-                <Label for="password">Password</Label>
-                <PasswordInput
+                <label for="password" class="text-sm font-medium">
+                    Password
+                </label>
+
+                <input
                     id="password"
+                    type="password"
                     name="password"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
+                    required
                     autofocus
                     placeholder="Password"
-                    :passwordrules="passwordRules"
+                    :passwordrules="props.passwordRules"
+                    class="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError :message="errors.password" />
+
+                <p v-if="errors.password" class="text-sm text-red-500">
+                    {{ errors.password }}
+                </p>
             </div>
 
+            <!-- Confirmar contraseña -->
             <div class="grid gap-2">
-                <Label for="password_confirmation"> Confirm password </Label>
-                <PasswordInput
+                <label for="password_confirmation" class="text-sm font-medium">
+                    Confirm password
+                </label>
+
+                <input
                     id="password_confirmation"
+                    type="password"
                     name="password_confirmation"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
+                    required
                     placeholder="Confirm password"
-                    :passwordrules="passwordRules"
+                    :passwordrules="props.passwordRules"
+                    class="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError :message="errors.password_confirmation" />
+
+                <p v-if="errors.password_confirmation" class="text-sm text-red-500">
+                    {{ errors.password_confirmation }}
+                </p>
             </div>
 
-            <Button
+            <!-- Restablecer contraseña -->
+            <button
                 type="submit"
-                class="mt-4 w-full"
+                class="mt-4 flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="processing"
                 data-test="reset-password-button"
             >
-                <Spinner v-if="processing" />
-                Reset password
-            </Button>
+                <span
+                    v-if="processing"
+                    class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+                />
+
+                {{ processing ? 'Resetting...' : 'Reset password' }}
+            </button>
         </div>
     </Form>
 </template>

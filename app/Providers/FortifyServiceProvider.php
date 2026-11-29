@@ -12,16 +12,22 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use App\Http\Responses\LoginResponse;
+use App\Actions\Fortify\CreateNewUser;
+use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use App\Http\Responses\RegisterResponse;
+use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
 
 class FortifyServiceProvider extends ServiceProvider
 {
     /**
      * Register any application services.
      */
-    public function register(): void
-    {
-        //
-    }
+   public function register(): void
+{
+    $this->app->singleton(LoginResponseContract::class, LoginResponse::class);
+    $this->app->singleton(RegisterResponseContract::class, RegisterResponse::class);
+}
 
     /**
      * Bootstrap any application services.
@@ -38,7 +44,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureActions(): void
     {
-        Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+           Fortify::createUsersUsing(CreateNewUser::class);
+            Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
     }
 
     /**

@@ -1,14 +1,9 @@
+
 <script setup lang="ts">
-import { Form, Head, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
-import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import DeleteUser from '@/components/DeleteUser.vue';
-import Heading from '@/components/Heading.vue';
-import InputError from '@/components/InputError.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/profile';
+import { Form, Head, usePage } from '@inertiajs/vue3'
+import { computed } from 'vue'
+import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController'
+import { edit } from '@/routes/profile'
 
 defineOptions({
     layout: {
@@ -19,65 +14,87 @@ defineOptions({
             },
         ],
     },
-});
+})
 
-const page = usePage();
-const user = computed(() => page.props.auth.user);
+const page = usePage()
+const user = computed(() => page.props.auth.user)
 </script>
 
 <template>
     <Head title="Profile settings" />
 
-    <h1 class="sr-only">Profile settings</h1>
+    <h1 class="text-xl font-semibold">
+        Profile settings
+    </h1>
 
-    <div class="flex flex-col space-y-6">
-        <Heading
-            variant="small"
-            title="Profile"
-            description="Update your name and email address"
-        />
+    <div class="mt-6 flex flex-col space-y-6">
+        <div>
+            <h2 class="text-lg font-medium">Profile</h2>
+            <p class="text-sm text-muted-foreground">
+                Update your name and email address.
+            </p>
+        </div>
 
         <Form
             v-bind="ProfileController.update.form()"
             class="space-y-6"
             v-slot="{ errors, processing }"
         >
+            <!-- Nombre -->
             <div class="grid gap-2">
-                <Label for="name">Name</Label>
-                <Input
+                <label for="name" class="text-sm font-medium">
+                    Name
+                </label>
+
+                <input
                     id="name"
-                    class="mt-1 block w-full"
+                    type="text"
                     name="name"
-                    :default-value="user.name"
+                    :value="user.name"
                     required
                     autocomplete="name"
                     placeholder="Full name"
+                    class="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError class="mt-2" :message="errors.name" />
+
+                <p v-if="errors.name" class="text-sm text-red-500">
+                    {{ errors.name }}
+                </p>
             </div>
 
+            <!-- Correo electrónico -->
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
+                <label for="email" class="text-sm font-medium">
+                    Email address
+                </label>
+
+                <input
                     id="email"
                     type="email"
-                    class="mt-1 block w-full"
                     name="email"
-                    :default-value="user.email"
+                    :value="user.email"
                     required
                     autocomplete="username"
                     placeholder="Email address"
+                    class="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-                <InputError class="mt-2" :message="errors.email" />
+
+                <p v-if="errors.email" class="text-sm text-red-500">
+                    {{ errors.email }}
+                </p>
             </div>
 
+            <!-- Guardar cambios -->
             <div class="flex items-center gap-4">
-                <Button :disabled="processing" data-test="update-profile-button"
-                    >Save</Button
+                <button
+                    type="submit"
+                    :disabled="processing"
+                    data-test="update-profile-button"
+                    class="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
+                    {{ processing ? 'Saving...' : 'Save' }}
+                </button>
             </div>
         </Form>
     </div>
-
-    <DeleteUser />
 </template>
