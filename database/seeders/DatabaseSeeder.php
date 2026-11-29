@@ -24,6 +24,11 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+        $this->call([
+    ProductSeeder::class,
+    ExtraSeeder::class,
+    ProductVariantSeeder::class,
+]);
     }
 
 public function up(): void

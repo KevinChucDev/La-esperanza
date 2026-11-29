@@ -1,8 +1,9 @@
+
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3'
 
 withDefaults(defineProps<{
-    variant?: 'primary' | 'dark' | 'ghost'
+    variant?: 'primary' | 'dark' | 'ghost' | 'outline'
     size?: 'md' | 'sm'
     href?: string
     block?: boolean
@@ -16,7 +17,8 @@ withDefaults(defineProps<{
 const variants = {
     primary: 'bg-esp-primary text-white shadow-md shadow-orange-500/20 hover:bg-esp-primary-dark',
     dark: 'bg-esp-dark text-white hover:opacity-90',
-    ghost: 'border border-esp-border bg-esp-paper text-esp-dark hover:bg-esp-soft'
+    ghost: 'border border-esp-border bg-esp-paper text-esp-dark hover:bg-esp-soft',
+    outline: 'border border-esp-border bg-white text-esp-dark hover:border-esp-primary hover:text-esp-primary-dark'
 }
 
 const sizes = {

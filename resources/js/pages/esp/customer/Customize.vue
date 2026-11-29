@@ -1,10 +1,10 @@
+
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import CustomerLayout from '@/layouts/esp/CustomerLayout.vue'
 import BaseButton from '@/components/esp/ui/BaseButton.vue'
 import ExtraOption from '@/components/esp/menu/ExtraOption.vue'
-import { mockExtras, mockProducts } from '@/data/mockMenu'
 import { calculateUnitPrice, useOrder } from '@/composables/useOrder'
 import { formatPrice } from '@/lib/formatPrice'
 import type { Extra, Product, Variant } from '@/types/esp'
@@ -13,16 +13,10 @@ defineOptions({
     layout: CustomerLayout
 })
 
-const props = withDefaults(
-    defineProps<{
-        products?: Product[]
-        extras?: Extra[]
-    }>(),
-    {
-        products: () => mockProducts,
-        extras: () => mockExtras
-    }
-)
+const props = defineProps<{
+    products: Product[]
+    extras: Extra[]
+}>()
 
 const {
     orderItems,
@@ -36,13 +30,14 @@ const productIdParam = Number(searchParams.get('product'))
 const editIndexParam = searchParams.get('edit')
 
 const editIndex = computed<number | null>(() => {
-    if (editIndexParam === null) {
-        return null
-    }
+    if (editIndexParam === null) return null
+
     const idx = Number(editIndexParam)
+
     if (!Number.isInteger(idx) || idx < 0 || idx >= orderItems.value.length) {
         return null
     }
+
     return idx
 })
 
@@ -53,53 +48,49 @@ const editingItem = computed(() =>
 const product = computed<Product | undefined>(() => {
     if (editingItem.value) {
         return (
-            props.products.find((p) => p.id === editingItem.value?.product.id) ??
+            props.products.find(p => p.id === editingItem.value?.product.id) ??
             editingItem.value.product
         )
     }
-    return props.products.find((p) => p.id === productIdParam)
+
+    return props.products.find(p => p.id === productIdParam)
 })
 
 const availableExtras = computed<Extra[]>(() => {
-    if (!product.value) {
-        return []
-    }
-    return props.extras.filter((extra) => product.value?.extraIds.includes(extra.id))
+    if (!product.value) return []
+
+    return props.extras.filter(extra =>
+        product.value?.extraIds.includes(extra.id)
+    )
 })
 
 const maxQuantity = computed<number>(() => {
-    if (!product.value) {
-        return 0
-    }
+    if (!product.value) return 0
+
     return getMaxAllowedQuantity(product.value, editIndex.value ?? undefined)
 })
 
-const selectedVariant = ref<Variant>({ name: 'Normal', delta: 0 })
+const selectedVariant = ref<Variant | null>(null)
 const selectedExtraIds = ref<number[]>([])
 const quantity = ref<number>(1)
 
 watch(
     product,
-    (currentProduct) => {
-        if (!currentProduct) {
-            return
-        }
+    currentProduct => {
+        if (!currentProduct) return
 
         if (editingItem.value) {
             const matchedVariant = currentProduct.variants.find(
-                (v) => v.name === editingItem.value?.variant.name
+                variant => variant.id === editingItem.value?.variant.id
             )
-            selectedVariant.value =
-                matchedVariant ??
-                currentProduct.variants[0] ?? { name: 'Normal', delta: 0 }
-            selectedExtraIds.value = editingItem.value.extras.map((e) => e.id)
+
+            selectedVariant.value = matchedVariant ?? currentProduct.variants[0] ?? null
+            selectedExtraIds.value = editingItem.value.extras.map(extra => extra.id)
+
             const allowed = Math.max(1, maxQuantity.value)
             quantity.value = Math.min(editingItem.value.quantity, allowed)
         } else {
-            selectedVariant.value = currentProduct.variants[0] ?? {
-                name: 'Normal',
-                delta: 0
-            }
+            selectedVariant.value = currentProduct.variants[0] ?? null
             selectedExtraIds.value = []
             quantity.value = maxQuantity.value > 0 ? 1 : 0
         }
@@ -108,14 +99,19 @@ watch(
 )
 
 const selectedExtras = computed<Extra[]>(() =>
-    availableExtras.value.filter((extra) => selectedExtraIds.value.includes(extra.id))
+    availableExtras.value.filter(extra =>
+        selectedExtraIds.value.includes(extra.id)
+    )
 )
 
 const unitPrice = computed<number>(() => {
-    if (!product.value) {
-        return 0
-    }
-    return calculateUnitPrice(product.value, selectedVariant.value, selectedExtras.value)
+    if (!product.value || !selectedVariant.value) return 0
+
+    return calculateUnitPrice(
+        product.value,
+        selectedVariant.value,
+        selectedExtras.value
+    )
 })
 
 const lineTotal = computed<number>(() => unitPrice.value * quantity.value)
@@ -125,9 +121,11 @@ function toggleExtra(extraId: number, checked: boolean) {
         if (!selectedExtraIds.value.includes(extraId)) {
             selectedExtraIds.value.push(extraId)
         }
+
         return
     }
-    selectedExtraIds.value = selectedExtraIds.value.filter((id) => id !== extraId)
+
+    selectedExtraIds.value = selectedExtraIds.value.filter(id => id !== extraId)
 }
 
 function decreaseQuantity() {
@@ -143,25 +141,29 @@ function increaseQuantity() {
 }
 
 function confirmSelection() {
-    if (!product.value || maxQuantity.value <= 0 || quantity.value < 1) {
+    if (
+        !product.value ||
+        !selectedVariant.value ||
+        maxQuantity.value <= 0 ||
+        quantity.value < 1
+    ) {
         return
     }
 
-    const ok =
-        editIndex.value !== null
-            ? updateItem(
-                  editIndex.value,
-                  product.value,
-                  selectedVariant.value,
-                  selectedExtras.value,
-                  quantity.value
-              )
-            : addItem(
-                  product.value,
-                  selectedVariant.value,
-                  selectedExtras.value,
-                  quantity.value
-              )
+    const ok = editIndex.value !== null
+        ? updateItem(
+            editIndex.value,
+            product.value,
+            selectedVariant.value,
+            selectedExtras.value,
+            quantity.value
+        )
+        : addItem(
+            product.value,
+            selectedVariant.value,
+            selectedExtras.value,
+            quantity.value
+        )
 
     if (ok) {
         router.visit('/pedido')
@@ -171,18 +173,19 @@ function confirmSelection() {
 function categoryIcon(category: Product['category']): string {
     if (category === 'burgers') return 'bi-egg-fried'
     if (category === 'dogs') return 'bi-cup-fill'
+
     return 'bi-cup-straw'
 }
 </script>
 
 <template>
     <div class="space-y-6">
-        <!-- Barra de progreso del pedido guiado (Paso 2 de 4) -->
         <nav aria-label="Progreso del pedido" class="space-y-2">
             <div class="flex items-center justify-between text-xs font-bold text-esp-muted">
                 <span>Paso 2 de 4 · Personalizar</span>
                 <span class="text-esp-primary-dark">50%</span>
             </div>
+
             <ol class="grid grid-cols-4 gap-2" aria-hidden="true">
                 <li class="h-2 rounded-full bg-esp-primary"></li>
                 <li class="h-2 rounded-full bg-esp-primary"></li>
@@ -191,13 +194,15 @@ function categoryIcon(category: Product['category']): string {
             </ol>
         </nav>
 
-        <div v-if="!product" class="rounded-esp-card border border-esp-border bg-esp-paper p-6 text-center space-y-4">
+        <div
+            v-if="!product"
+            class="rounded-esp-card border border-esp-border bg-esp-paper p-6 text-center space-y-4"
+        >
             <p class="font-bold text-esp-dark">No encontramos ese producto.</p>
             <BaseButton href="/menu">Volver al menú</BaseButton>
         </div>
 
         <div v-else class="grid gap-6 md:grid-cols-12 md:items-start">
-            <!-- Resumen visual del producto -->
             <section class="rounded-esp-card border border-esp-border bg-esp-paper p-4 md:col-span-5 space-y-4">
                 <figure class="overflow-hidden rounded-esp bg-esp-soft">
                     <img
@@ -206,6 +211,7 @@ function categoryIcon(category: Product['category']): string {
                         :alt="product.name"
                         class="aspect-[4/3] w-full object-cover"
                     />
+
                     <div
                         v-else
                         class="flex aspect-[4/3] items-center justify-center bg-esp-cream"
@@ -222,6 +228,7 @@ function categoryIcon(category: Product['category']): string {
                     <h1 class="text-2xl font-black tracking-tight text-esp-dark">
                         {{ product.name }}
                     </h1>
+
                     <p class="text-sm text-esp-muted">
                         {{ product.description }}
                     </p>
@@ -229,26 +236,26 @@ function categoryIcon(category: Product['category']): string {
 
                 <div class="flex items-center justify-between border-t border-esp-border pt-3 text-sm">
                     <span class="text-esp-muted">Precio unitario</span>
+
                     <span class="text-base font-extrabold text-esp-dark">
                         {{ formatPrice(unitPrice) }}
                     </span>
                 </div>
             </section>
 
-            <!-- Opciones de personalización -->
             <section class="space-y-6 rounded-esp-card border border-esp-border bg-esp-paper p-5 md:col-span-7">
-                <!-- Variantes (se ocultan si solo hay 1) -->
                 <fieldset v-if="product.variants.length > 1" class="space-y-2.5">
                     <legend class="text-sm font-extrabold uppercase tracking-wider text-esp-dark">
                         Presentación
                     </legend>
+
                     <div class="grid gap-2 sm:grid-cols-2">
                         <label
                             v-for="variant in product.variants"
-                            :key="variant.name"
+                            :key="variant.id"
                             class="flex cursor-pointer items-center justify-between rounded-xl border p-3.5 transition"
                             :class="
-                                selectedVariant.name === variant.name
+                                selectedVariant?.id === variant.id
                                     ? 'border-esp-primary bg-esp-soft'
                                     : 'border-esp-border bg-esp-paper'
                             "
@@ -260,20 +267,25 @@ function categoryIcon(category: Product['category']): string {
                                     :value="variant"
                                     class="accent-esp-primary"
                                 />
+
                                 {{ variant.name }}
                             </span>
-                            <span v-if="variant.delta > 0" class="text-xs font-bold text-esp-primary-dark">
+
+                            <span
+                                v-if="variant.delta > 0"
+                                class="text-xs font-bold text-esp-primary-dark"
+                            >
                                 +{{ formatPrice(variant.delta) }}
                             </span>
                         </label>
                     </div>
                 </fieldset>
 
-                <!-- Extras opcionales -->
                 <div v-if="availableExtras.length > 0" class="space-y-2.5">
                     <h2 class="text-sm font-extrabold uppercase tracking-wider text-esp-dark">
                         Extras opcionales
                     </h2>
+
                     <div class="grid gap-2.5 sm:grid-cols-2">
                         <ExtraOption
                             v-for="extra in availableExtras"
@@ -285,10 +297,12 @@ function categoryIcon(category: Product['category']): string {
                     </div>
                 </div>
 
-                <!-- Cantidad -->
                 <div class="flex flex-wrap items-center justify-between gap-4 border-t border-esp-border pt-4">
                     <div class="space-y-0.5">
-                        <span class="block text-sm font-extrabold text-esp-dark">Cantidad</span>
+                        <span class="block text-sm font-extrabold text-esp-dark">
+                            Cantidad
+                        </span>
+
                         <span class="block text-xs text-esp-muted">
                             Máximo disponible: {{ maxQuantity }}
                         </span>
@@ -321,10 +335,12 @@ function categoryIcon(category: Product['category']): string {
                     </div>
                 </div>
 
-                <!-- Total en vivo y confirmación -->
                 <div class="space-y-3 border-t border-esp-border pt-4">
                     <div class="flex items-center justify-between">
-                        <span class="text-sm font-bold text-esp-muted">Total de esta línea</span>
+                        <span class="text-sm font-bold text-esp-muted">
+                            Total de esta línea
+                        </span>
+
                         <span class="text-2xl font-black text-esp-dark">
                             {{ formatPrice(lineTotal) }}
                         </span>
@@ -345,7 +361,7 @@ function categoryIcon(category: Product['category']): string {
 
                         <BaseButton
                             block
-                            :disabled="maxQuantity <= 0 || quantity < 1"
+                            :disabled="maxQuantity <= 0 || quantity < 1 || !selectedVariant"
                             @click="confirmSelection"
                         >
                             {{ editIndex !== null ? 'Guardar cambios' : 'Confirmar selección' }}

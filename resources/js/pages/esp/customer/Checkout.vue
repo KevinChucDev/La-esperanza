@@ -1,18 +1,20 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import CustomerLayout from '@/layouts/esp/CustomerLayout.vue'
 import BaseButton from '@/components/esp/ui/BaseButton.vue'
 import { useOrder } from '@/composables/useOrder'
 import { formatPrice } from '@/lib/formatPrice'
-import type { OrderReceipt, ServiceMethod } from '@/types/esp'
+import type { ServiceMethod } from '@/types/esp'
 
 defineOptions({
     layout: CustomerLayout
 })
 
-const STORAGE_KEY = 'esp_last_confirmed_order'
+const page = usePage()
+const user = computed(() => page.props.auth.user)
+
 const DELIVERY_COST = 30
 
 const {
@@ -23,7 +25,7 @@ const {
     clearOrder
 } = useOrder()
 
-const customerName = ref('')
+const customerName = ref(user.value?.name ?? '')
 const phone = ref('')
 const service = ref<ServiceMethod>('pickup')
 const address = ref('')
@@ -67,10 +69,6 @@ const serviceOptions: {
     }
 ]
 
-function generateFolio(): string {
-    return `ESP-${Date.now().toString().slice(-6)}`
-}
-
 function submitOrder() {
     formError.value = ''
 
@@ -98,38 +96,32 @@ function submitOrder() {
         return
     }
 
-    const receipt: OrderReceipt = {
-        number: generateFolio(),
-        customerName: cleanName,
-        phone: cleanPhone || undefined,
-        notes: notes.value.trim() || undefined,
+    router.post('/pedidos', {
+        customer_name: cleanName,
+        phone: cleanPhone || null,
         service: service.value,
-        tableNumber: service.value === 'dine_in'
-            ? tableNumber.value.trim() || undefined
-            : undefined,
+        table_number: service.value === 'dine_in'
+            ? tableNumber.value.trim() || null
+            : null,
         address: service.value === 'delivery'
             ? cleanAddress
-            : undefined,
+            : null,
+        notes: notes.value.trim() || null,
         items: orderItems.value.map(item => ({
-            ...item,
-            extras: [...item.extras],
-            variant: { ...item.variant },
-            product: { ...item.product }
-        })),
-        subtotal: subtotal.value,
-        shippingCost: shippingCost.value,
-        total: total.value
-    }
-
-    try {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(receipt))
-    } catch {
-        formError.value = 'No se pudo preparar la confirmación. Inténtalo nuevamente.'
-        return
-    }
-
-    clearOrder()
-    router.visit('/confirmacion')
+            product_id: item.product.id,
+            variant_id: item.variant.id,
+            extra_ids: item.extras.map(extra => extra.id),
+            quantity: item.quantity
+        }))
+    }, {
+        onError: errors => {
+            formError.value = Object.values(errors)[0]
+                || 'No se pudo registrar el pedido.'
+        },
+        onSuccess: () => {
+            clearOrder()
+        }
+    })
 }
 </script>
 
@@ -143,7 +135,11 @@ function submitOrder() {
             </div>
 
             <ol class="grid grid-cols-4 gap-2" aria-hidden="true">
-                <li v-for="step in 4" :key="step" class="h-2 rounded-full bg-esp-primary"></li>
+                <li
+                    v-for="step in 4"
+                    :key="step"
+                    class="h-2 rounded-full bg-esp-primary"
+                ></li>
             </ol>
         </nav>
 
@@ -169,7 +165,10 @@ function submitOrder() {
 
                 <!-- Nombre -->
                 <div class="space-y-1.5">
-                    <label for="customer-name" class="block text-sm font-extrabold text-esp-dark">
+                    <label
+                        for="customer-name"
+                        class="block text-sm font-extrabold text-esp-dark"
+                    >
                         Tu nombre *
                     </label>
 
@@ -179,8 +178,13 @@ function submitOrder() {
                         type="text"
                         autocomplete="name"
                         placeholder="Ej. Sofía Ramírez"
-                        class="w-full rounded-xl border border-esp-border bg-esp-cream/50 px-4 py-3 text-sm text-esp-dark focus:border-esp-primary focus:outline-none"
+                        :readonly="!!user"
+                        class="w-full rounded-xl border border-esp-border bg-esp-cream/50 px-4 py-3 text-sm text-esp-dark focus:border-esp-primary focus:outline-none read-only:cursor-not-allowed read-only:opacity-75"
                     />
+
+                    <p v-if="user" class="text-xs text-esp-muted">
+                        Nombre de tu cuenta.
+                    </p>
                 </div>
 
                 <!-- Modalidad -->
@@ -216,6 +220,7 @@ function submitOrder() {
                                 <span class="block text-sm font-extrabold text-esp-dark">
                                     {{ option.label }}
                                 </span>
+
                                 <span class="block text-xs text-esp-muted">
                                     {{ option.description }}
                                 </span>
@@ -226,7 +231,10 @@ function submitOrder() {
 
                 <!-- Teléfono -->
                 <div v-if="service !== 'dine_in'" class="space-y-1.5">
-                    <label for="customer-phone" class="block text-sm font-extrabold text-esp-dark">
+                    <label
+                        for="customer-phone"
+                        class="block text-sm font-extrabold text-esp-dark"
+                    >
                         Teléfono *
                     </label>
 
@@ -242,7 +250,10 @@ function submitOrder() {
 
                 <!-- Mesa -->
                 <div v-if="service === 'dine_in'" class="space-y-1.5">
-                    <label for="table-number" class="block text-sm font-extrabold text-esp-dark">
+                    <label
+                        for="table-number"
+                        class="block text-sm font-extrabold text-esp-dark"
+                    >
                         Número de mesa (opcional)
                     </label>
 
@@ -257,7 +268,10 @@ function submitOrder() {
 
                 <!-- Dirección -->
                 <div v-if="service === 'delivery'" class="space-y-1.5">
-                    <label for="delivery-address" class="block text-sm font-extrabold text-esp-dark">
+                    <label
+                        for="delivery-address"
+                        class="block text-sm font-extrabold text-esp-dark"
+                    >
                         Dirección de entrega *
                     </label>
 
@@ -277,7 +291,10 @@ function submitOrder() {
 
                 <!-- Notas -->
                 <div class="space-y-1.5">
-                    <label for="order-notes" class="block text-sm font-extrabold text-esp-dark">
+                    <label
+                        for="order-notes"
+                        class="block text-sm font-extrabold text-esp-dark"
+                    >
                         Notas o indicaciones (opcional)
                     </label>
 
@@ -290,12 +307,20 @@ function submitOrder() {
                     ></textarea>
                 </div>
 
-                <p v-if="formError" role="alert" class="text-sm font-bold text-esp-red">
+                <p
+                    v-if="formError"
+                    role="alert"
+                    class="text-sm font-bold text-esp-red"
+                >
                     {{ formError }}
                 </p>
 
                 <div class="flex flex-col gap-2.5 border-t border-esp-border pt-4 sm:flex-row">
-                    <BaseButton variant="ghost" href="/pedido" class="sm:w-auto">
+                    <BaseButton
+                        variant="ghost"
+                        href="/pedido"
+                        class="sm:w-auto"
+                    >
                         Volver a revisar
                     </BaseButton>
 
@@ -343,12 +368,16 @@ function submitOrder() {
                 <dl class="space-y-2 border-t border-esp-border pt-3 text-sm">
                     <div class="flex justify-between text-esp-muted">
                         <dt>Total de artículos</dt>
-                        <dd class="font-bold text-esp-dark">{{ totalUnits }}</dd>
+                        <dd class="font-bold text-esp-dark">
+                            {{ totalUnits }}
+                        </dd>
                     </div>
 
                     <div class="flex justify-between">
                         <dt class="font-bold text-esp-dark">Subtotal</dt>
-                        <dd class="font-bold text-esp-dark">{{ formattedSubtotal }}</dd>
+                        <dd class="font-bold text-esp-dark">
+                            {{ formattedSubtotal }}
+                        </dd>
                     </div>
 
                     <div class="flex justify-between">
@@ -373,7 +402,10 @@ function submitOrder() {
             v-else
             class="space-y-4 rounded-esp-card border border-esp-border bg-esp-paper p-8 text-center"
         >
-            <i class="bi bi-bag-x text-4xl text-esp-primary" aria-hidden="true"></i>
+            <i
+                class="bi bi-bag-x text-4xl text-esp-primary"
+                aria-hidden="true"
+            ></i>
 
             <h1 class="text-xl font-extrabold text-esp-dark">
                 No tienes productos para confirmar

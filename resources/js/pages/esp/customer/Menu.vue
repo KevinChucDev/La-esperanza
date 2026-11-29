@@ -5,12 +5,15 @@ import { router } from '@inertiajs/vue3'
 import CustomerLayout from '@/layouts/esp/CustomerLayout.vue'
 import CategoryTabs from '@/components/esp/menu/CategoryTabs.vue'
 import ProductCard from '@/components/esp/menu/ProductCard.vue'
-import { mockProducts } from '@/data/mockMenu'
 import type { CategoryFilter, Product } from '@/types/esp'
 
 defineOptions({
     layout: CustomerLayout
 })
+
+const props = defineProps<{
+    products: Product[]
+}>()
 
 const params = new URLSearchParams(window.location.search)
 const initial = params.get('category')
@@ -23,8 +26,8 @@ const selectedCategory = ref<CategoryFilter>(
 
 const filteredProducts = computed(() =>
     selectedCategory.value === 'all'
-        ? mockProducts
-        : mockProducts.filter(product => product.category === selectedCategory.value)
+        ? props.products
+        : props.products.filter(product => product.category === selectedCategory.value)
 )
 
 function goToCustomize(product: Product) {
