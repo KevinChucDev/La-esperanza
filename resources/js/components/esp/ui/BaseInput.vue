@@ -8,7 +8,7 @@ defineProps<{
     required?: boolean
 }>()
 
-const model = defineModel<string>({ default: '' })
+const model = defineModel<string | number>({ default: '' })
 </script>
 
 <template>
@@ -23,7 +23,7 @@ const model = defineModel<string>({ default: '' })
             :type="type || 'text'"
             :placeholder="placeholder"
             :required="required"
-            class="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none transition focus:border-esp-primary focus:ring-2 focus:ring-esp-primary/20"
+            class="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-900 placeholder:text-gray-400 outline-none transition focus:border-esp-primary focus:ring-2 focus:ring-esp-primary/20"
         />
     </div>
 </template>

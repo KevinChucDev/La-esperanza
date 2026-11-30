@@ -17,7 +17,7 @@ defineOptions({
         <div class="grid gap-6 md:grid-cols-2 md:items-center md:gap-10">
             <header class="space-y-3 pt-2 md:col-start-1 md:self-end">
                 <p class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-esp-primary-dark">
-                    La Esperanza · Hecho a tu gusto
+                    La Esperanza 
                 </p>
 
                 <h1 class="text-[34px] font-black leading-[1.08] tracking-tight text-esp-dark md:text-5xl">

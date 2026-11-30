@@ -1,3 +1,4 @@
+
 import { computed, ref, watch } from 'vue'
 import type { Extra, OrderItem, Product, Variant } from '@/types/esp'
 import { formatPrice } from '@/lib/formatPrice'
@@ -58,6 +59,23 @@ function createOrderItemId(): string {
     return `esp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+function hasSameConfiguration(
+    item: OrderItem,
+    product: Product,
+    variant: Variant,
+    extras: Extra[]
+): boolean {
+    const currentExtraIds = item.extras.map(extra => extra.id).sort((a, b) => a - b)
+    const newExtraIds = extras.map(extra => extra.id).sort((a, b) => a - b)
+
+    return (
+        item.product.id === product.id &&
+        item.variant.id === variant.id &&
+        currentExtraIds.length === newExtraIds.length &&
+        currentExtraIds.every((id, index) => id === newExtraIds[index])
+    )
+}
+
 export function useOrder() {
     const totalUnits = computed(() =>
         orderItems.value.reduce((sum, item) => sum + item.quantity, 0)
@@ -87,6 +105,7 @@ export function useOrder() {
             0,
             product.stock - getReservedQuantity(product.id, excludeIndex)
         )
+
         return Math.min(MAX_ORDER_ITEM_QUANTITY, remainingStock)
     }
 
@@ -96,13 +115,37 @@ export function useOrder() {
         extras: Extra[] = [],
         quantity = 1
     ): boolean {
+        const existingIndex = orderItems.value.findIndex(item =>
+            hasSameConfiguration(item, product, variant, extras)
+        )
+
         const maxAllowed = getMaxAllowedQuantity(product)
+
         if (maxAllowed <= 0) {
             return false
         }
 
-        const safeQuantity = Math.min(Math.max(1, quantity), maxAllowed)
+        const safeQuantity = Math.min(
+            Math.max(1, quantity),
+            maxAllowed
+        )
+
         const unitPrice = calculateUnitPrice(product, variant, extras)
+
+        if (existingIndex !== -1) {
+            const existingItem = orderItems.value[existingIndex]
+            const newQuantity = Math.min(
+                existingItem.quantity + safeQuantity,
+                existingItem.quantity + maxAllowed
+            )
+
+            if (newQuantity === existingItem.quantity) {
+                return false
+            }
+
+            existingItem.quantity = newQuantity
+            return true
+        }
 
         orderItems.value.push({
             id: createOrderItemId(),
@@ -129,6 +172,7 @@ export function useOrder() {
 
         const current = orderItems.value[index]
         const maxAllowed = getMaxAllowedQuantity(product, index)
+
         if (maxAllowed <= 0) {
             return false
         }

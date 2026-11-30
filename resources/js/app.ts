@@ -41,3 +41,13 @@ initializeTheme();
 
 // This will listen for flash toast data from the server...
 initializeFlashToast();
+
+// Register the PWA service worker...
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+            .catch((error) => {
+                console.error('Error registering service worker:', error);
+            });
+    });
+}

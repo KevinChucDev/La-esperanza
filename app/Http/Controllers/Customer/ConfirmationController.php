@@ -4,9 +4,10 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Http\RedirectResponse;
 
 class ConfirmationController extends Controller
 {
@@ -57,5 +58,49 @@ class ConfirmationController extends Controller
                 ])->values(),
             ],
         ]);
+    }
+
+    public function ticket()
+    {
+        $orderNumber = session('confirmed_order_number');
+
+        if (!$orderNumber) {
+            return redirect()->route('menu');
+        }
+
+        $order = Order::with('items.extras')
+            ->where('number', $orderNumber)
+            ->first();
+
+        if (!$order) {
+            return redirect()->route('menu');
+        }
+
+        $logoPath = public_path('images/logo-esp.png');
+
+        $logo = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+            : null;
+
+        $estimatedLines = 18;
+
+        foreach ($order->items as $item) {
+            $estimatedLines += 3
+                + ceil(mb_strlen($item->product_name) / 30)
+                + ceil(mb_strlen($item->variant_name) / 36);
+
+            foreach ($item->extras as $extra) {
+                $estimatedLines += 1 + ceil(mb_strlen($extra->extra_name) / 34);
+            }
+        }
+
+        $height = max(360, 140 + ($estimatedLines * 11));
+
+        return Pdf::loadView('esp.customer.ticket', [
+            'order' => $order,
+            'logo' => $logo,
+        ])
+            ->setPaper([0, 0, 226.77, $height])
+            ->stream('ticket-' . $order->number . '.pdf');
     }
 }

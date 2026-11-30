@@ -61,7 +61,12 @@ const closeOrder = () => {
 }
 
 const printOrder = () => {
-    window.print()
+    if (!selectedOrder.value) return
+
+    window.open(
+        `/cuenta/pedidos/${selectedOrder.value.id}/ticket`,
+        '_blank'
+    )
 }
 
 defineOptions({

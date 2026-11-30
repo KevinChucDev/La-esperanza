@@ -26,8 +26,16 @@ class OrderController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.variant_id' => ['required', 'integer', 'exists:product_variants,id'],
-            'items.*.extra_ids' => ['nullable', 'array'],
-            'items.*.extra_ids.*' => ['integer', 'distinct', 'exists:extras,id'],
+            'items.*.extra_ids' => [
+                'nullable',
+                'array',
+                function ($attribute, $value, $fail) {
+                    if (count($value) !== count(array_unique($value))) {
+                        $fail('No puedes agregar el mismo extra más de una vez al mismo producto.');
+                    }
+                },
+            ],
+            'items.*.extra_ids.*' => ['integer', 'exists:extras,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:20'],
         ]);
 
