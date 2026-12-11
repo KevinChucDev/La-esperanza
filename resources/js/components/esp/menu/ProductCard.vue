@@ -13,7 +13,15 @@ const emit = defineEmits<{
     select: [product: Product]
 }>()
 
-const isOutOfStock = computed(() => props.product.stock <= 0)
+const isDrink = computed(() => props.product.category === 'drinks')
+
+const isOutOfStock = computed(() => {
+    if (isDrink.value) {
+        return !props.product.variants.some(variant => variant.stock > 0)
+    }
+
+    return props.product.stock <= 0
+})
 </script>
 
 <template>
@@ -46,6 +54,32 @@ const isOutOfStock = computed(() => props.product.stock <= 0)
                 </p>
             </header>
 
+            <div v-if="isDrink" class="mt-2 space-y-1">
+                <p class="text-[10px] font-bold uppercase text-gray-500">
+                    Presentaciones disponibles
+                </p>
+
+                <div
+                    v-for="variant in product.variants"
+                    :key="variant.id"
+                    class="flex items-center justify-between gap-2 text-xs"
+                >
+                    <span class="text-esp-dark">
+                        {{ variant.name }}
+                    </span>
+
+                    <span
+                        :class="variant.stock > 0
+                            ? 'font-semibold text-green-700'
+                            : 'font-semibold text-red-600'"
+                    >
+                        {{ variant.stock > 0
+                            ? `${variant.stock} disponibles`
+                            : 'Agotado' }}
+                    </span>
+                </div>
+            </div>
+
             <div class="mt-2 flex items-center justify-between gap-2">
                 <span class="font-bold text-esp-dark">
                     {{ formatPrice(product.price) }}
@@ -61,16 +95,18 @@ const isOutOfStock = computed(() => props.product.stock <= 0)
                 </BaseButton>
             </div>
 
-            <p
-                v-if="!isOutOfStock"
-                class="mt-1 text-[10px] font-bold text-green-700"
-            >
-                {{ product.stock }} disponibles
-            </p>
+            <template v-if="!isDrink">
+                <p
+                    v-if="!isOutOfStock"
+                    class="mt-1 text-[10px] font-bold text-green-700"
+                >
+                    {{ product.stock }} disponibles
+                </p>
 
-            <p v-else class="mt-1 text-[10px] font-bold text-red-600">
-                Agotado
-            </p>
+                <p v-else class="mt-1 text-[10px] font-bold text-red-600">
+                    Agotado
+                </p>
+            </template>
         </div>
     </article>
 </template>

@@ -32,6 +32,9 @@ export default defineConfig({
         }),
     ]),
     server: {
+        host: true,
+        allowedHosts: true,
+        cors: true,
         watch: {
             ignored: [
                 '**/.agents/**',

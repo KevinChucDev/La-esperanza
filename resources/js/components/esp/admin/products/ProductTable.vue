@@ -14,6 +14,7 @@ type Product = {
         id?: number
         name: string
         delta: number
+        stock: number
     }[]
     extraIds: number[]
 }
@@ -89,7 +90,23 @@ const categories: Record<string, string> = {
                     </td>
 
                     <td class="px-5 py-4">
+                        <template v-if="product.category === 'drinks'">
+                            <div class="space-y-1">
+                                <p
+                                    v-for="variant in product.variants"
+                                    :key="variant.id ?? variant.name"
+                                    class="text-xs"
+                                    :class="variant.stock <= 6
+                                        ? 'font-semibold text-red-600'
+                                        : 'text-gray-600'"
+                                >
+                                    {{ variant.name }}: {{ variant.stock }} unidades
+                                </p>
+                            </div>
+                        </template>
+
                         <span
+                            v-else
                             class="rounded-full px-3 py-1 text-xs font-bold"
                             :class="product.stock <= 6
                                 ? 'bg-red-50 text-red-600'

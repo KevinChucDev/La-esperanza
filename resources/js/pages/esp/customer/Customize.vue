@@ -19,7 +19,7 @@ const props = defineProps<{
 }>()
 
 const {
-    orderItems,
+    getReservedExtraQuantity,
     getMaxAllowedQuantity,
     addItem,
     updateItem
@@ -34,7 +34,7 @@ const editIndex = computed<number | null>(() => {
 
     const idx = Number(editIndexParam)
 
-    if (!Number.isInteger(idx) || idx < 0 || idx >= orderItems.value.length) {
+    if (!Number.isInteger(idx) || idx < 0 || idx >= useOrder().orderItems.value.length) {
         return null
     }
 
@@ -42,7 +42,7 @@ const editIndex = computed<number | null>(() => {
 })
 
 const editingItem = computed(() =>
-    editIndex.value !== null ? orderItems.value[editIndex.value] : null
+    editIndex.value !== null ? useOrder().orderItems.value[editIndex.value] : null
 )
 
 const product = computed<Product | undefined>(() => {
@@ -59,20 +59,46 @@ const product = computed<Product | undefined>(() => {
 const availableExtras = computed<Extra[]>(() => {
     if (!product.value) return []
 
-    return props.extras.filter(extra =>
-        product.value?.extraIds.includes(extra.id)
-    )
+    return props.extras
+        .filter(extra => product.value?.extraIds.includes(extra.id))
+        .map(extra => ({
+            ...extra,
+            stock: Math.max(
+                0,
+                extra.stock - getReservedExtraQuantity(
+                    extra.id,
+                    editIndex.value ?? undefined
+                )
+            )
+        }))
 })
 
-const maxQuantity = computed<number>(() => {
-    if (!product.value) return 0
-
-    return getMaxAllowedQuantity(product.value, editIndex.value ?? undefined)
-})
-
-const selectedVariant = ref<Variant | null>(null)
+const selectedVariantId = ref<number | null>(null)
 const selectedExtraIds = ref<number[]>([])
 const quantity = ref<number>(1)
+
+const selectedVariant = computed<Variant | null>(() =>
+    product.value?.variants.find(
+        variant => variant.id === selectedVariantId.value
+    ) ?? null
+)
+
+const selectedExtras = computed<Extra[]>(() =>
+    props.extras.filter(extra =>
+        selectedExtraIds.value.includes(extra.id)
+    )
+)
+
+const maxQuantity = computed<number>(() => {
+    if (!product.value || !selectedVariant.value) return 0
+
+    return getMaxAllowedQuantity(
+        product.value,
+        editIndex.value ?? undefined,
+        selectedVariant.value,
+        selectedExtras.value
+    )
+})
 
 watch(
     product,
@@ -84,24 +110,39 @@ watch(
                 variant => variant.id === editingItem.value?.variant.id
             )
 
-            selectedVariant.value = matchedVariant ?? currentProduct.variants[0] ?? null
-            selectedExtraIds.value = editingItem.value.extras.map(extra => extra.id)
+            selectedVariantId.value =
+                matchedVariant?.id ??
+                currentProduct.variants[0]?.id ??
+                null
 
-            const allowed = Math.max(1, maxQuantity.value)
-            quantity.value = Math.min(editingItem.value.quantity, allowed)
+            selectedExtraIds.value = editingItem.value.extras.map(
+                extra => extra.id
+            )
+
+            quantity.value = editingItem.value.quantity
         } else {
-            selectedVariant.value = currentProduct.variants[0] ?? null
+            const availableVariant = currentProduct.variants.find(
+                variant => variant.stock > 0
+            )
+
+            selectedVariantId.value =
+                availableVariant?.id ??
+                currentProduct.variants[0]?.id ??
+                null
+
             selectedExtraIds.value = []
-            quantity.value = maxQuantity.value > 0 ? 1 : 0
+            quantity.value = 1
         }
     },
     { immediate: true }
 )
 
-const selectedExtras = computed<Extra[]>(() =>
-    availableExtras.value.filter(extra =>
-        selectedExtraIds.value.includes(extra.id)
-    )
+watch(
+    [selectedVariantId, selectedExtraIds],
+    () => {
+        quantity.value = Math.min(quantity.value, maxQuantity.value)
+    },
+    { deep: true }
 )
 
 const unitPrice = computed<number>(() => {
@@ -117,7 +158,11 @@ const unitPrice = computed<number>(() => {
 const lineTotal = computed<number>(() => unitPrice.value * quantity.value)
 
 function toggleExtra(extraId: number, checked: boolean) {
+    const extra = availableExtras.value.find(item => item.id === extraId)
+
     if (checked) {
+        if (!extra || extra.stock <= 0) return
+
         if (!selectedExtraIds.value.includes(extraId)) {
             selectedExtraIds.value.push(extraId)
         }
@@ -125,7 +170,9 @@ function toggleExtra(extraId: number, checked: boolean) {
         return
     }
 
-    selectedExtraIds.value = selectedExtraIds.value.filter(id => id !== extraId)
+    selectedExtraIds.value = selectedExtraIds.value.filter(
+        id => id !== extraId
+    )
 }
 
 function decreaseQuantity() {
@@ -244,7 +291,10 @@ function categoryIcon(category: Product['category']): string {
             </section>
 
             <section class="space-y-6 rounded-esp-card border border-esp-border bg-esp-paper p-5 md:col-span-7">
-                <fieldset v-if="product.variants.length > 1" class="space-y-2.5">
+                <fieldset
+                    v-if="product.category === 'drinks' && product.variants?.length > 0"
+                    class="space-y-2.5"
+                >
                     <legend class="text-sm font-extrabold uppercase tracking-wider text-esp-dark">
                         Presentación
                     </legend>
@@ -253,29 +303,45 @@ function categoryIcon(category: Product['category']): string {
                         <label
                             v-for="variant in product.variants"
                             :key="variant.id"
-                            class="flex cursor-pointer items-center justify-between rounded-xl border p-3.5 transition"
-                            :class="
-                                selectedVariant?.id === variant.id
+                            class="flex items-center justify-between rounded-xl border p-3.5 transition"
+                            :class="[
+                                selectedVariantId === variant.id
                                     ? 'border-esp-primary bg-esp-soft'
-                                    : 'border-esp-border bg-esp-paper'
-                            "
+                                    : 'border-esp-border bg-esp-paper',
+                                variant.stock > 0
+                                    ? 'cursor-pointer'
+                                    : 'cursor-not-allowed opacity-50'
+                            ]"
                         >
                             <span class="flex items-center gap-2.5 font-semibold text-esp-dark">
                                 <input
-                                    v-model="selectedVariant"
+                                    v-model="selectedVariantId"
                                     type="radio"
-                                    :value="variant"
+                                    name="presentation"
+                                    :value="variant.id"
+                                    :disabled="variant.stock <= 0"
                                     class="accent-esp-primary"
                                 />
 
                                 {{ variant.name }}
                             </span>
 
-                            <span
-                                v-if="variant.delta > 0"
-                                class="text-xs font-bold text-esp-primary-dark"
-                            >
-                                +{{ formatPrice(variant.delta) }}
+                            <span class="flex flex-col items-end gap-1">
+                                <span
+                                    v-if="variant.delta > 0"
+                                    class="text-xs font-bold text-esp-primary-dark"
+                                >
+                                    +{{ formatPrice(variant.delta) }}
+                                </span>
+
+                                <span
+                                    class="text-xs font-semibold"
+                                    :class="variant.stock > 0 ? 'text-green-700' : 'text-red-600'"
+                                >
+                                    {{ variant.stock > 0
+                                        ? `${variant.stock} disponibles`
+                                        : 'Agotado' }}
+                                </span>
                             </span>
                         </label>
                     </div>
@@ -346,8 +412,11 @@ function categoryIcon(category: Product['category']): string {
                         </span>
                     </div>
 
-                    <p v-if="maxQuantity <= 0" class="text-sm font-semibold text-esp-red">
-                        Ya alcanzaste el límite de existencias disponible para este producto.
+                    <p
+                        v-if="maxQuantity <= 0"
+                        class="text-sm font-semibold text-esp-red"
+                    >
+                        No hay existencias suficientes para esta selección.
                     </p>
 
                     <div class="flex flex-col gap-2.5 sm:flex-row">

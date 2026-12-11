@@ -19,6 +19,7 @@ type Variant = {
     id?: number
     name: string
     delta: number
+    stock: number
 }
 
 type Product = {
@@ -37,6 +38,7 @@ type Extra = {
     id: number
     name: string
     price: number
+    stock: number
 }
 
 const props = defineProps<{
@@ -64,13 +66,14 @@ const productForm = useForm({
     price: 0,
     stock: 0,
     image: null as File | null,
-    variants: [{ name: 'Normal', delta: 0 }] as Variant[],
+    variants: [{ name: 'Normal', delta: 0, stock: 0 }] as Variant[],
     extra_ids: [] as number[],
 })
 
 const extraForm = useForm({
     name: '',
     price: 0,
+    stock: 0,
 })
 
 const filteredProducts = computed(() => {
@@ -104,7 +107,9 @@ function openCreateProduct() {
     productForm.price = 0
     productForm.stock = 0
     productForm.image = null
-    productForm.variants = [{ name: 'Normal', delta: 0 }]
+    productForm.variants = [
+        { name: 'Normal', delta: 0, stock: 0 },
+    ]
     productForm.extra_ids = []
 
     productModal.value = true
@@ -122,8 +127,10 @@ function openEditProduct(product: Product) {
     productForm.image = null
 
     productForm.variants = product.variants.map(variant => ({
+        id: variant.id,
         name: variant.name,
         delta: variant.delta,
+        stock: variant.stock ?? 0,
     }))
 
     productForm.extra_ids = [...product.extraIds]
@@ -141,7 +148,6 @@ function saveProduct(data: {
     variants: Variant[]
     extra_ids: number[]
 }) {
-    // Pasar los datos del modal al formulario de Inertia
     productForm.name = data.name
     productForm.description = data.description
     productForm.category = data.category
@@ -151,7 +157,6 @@ function saveProduct(data: {
     productForm.variants = data.variants
     productForm.extra_ids = data.extra_ids
 
-    // Preparar el envío para crear o actualizar
     productForm.transform(formData => {
         return editingProduct.value
             ? { ...formData, _method: 'PUT' }
@@ -184,6 +189,7 @@ function openCreateExtra() {
 
     extraForm.name = ''
     extraForm.price = 0
+    extraForm.stock = 0
 
     extraModal.value = true
 }
@@ -194,6 +200,7 @@ function openEditExtra(extra: Extra) {
 
     extraForm.name = extra.name
     extraForm.price = extra.price
+    extraForm.stock = extra.stock ?? 0
 
     extraModal.value = true
 }
@@ -201,9 +208,11 @@ function openEditExtra(extra: Extra) {
 function saveExtra(data: {
     name: string
     price: number
+    stock: number
 }) {
     extraForm.name = data.name
     extraForm.price = data.price
+    extraForm.stock = data.stock
 
     const options = {
         onSuccess: () => {

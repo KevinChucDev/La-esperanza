@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Models\Extra;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -39,75 +40,112 @@ class OrderController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:20'],
         ]);
 
-        // Utilizar el nombre de la cuenta cuando existe una sesión.
         $data['customer_name'] = $request->user()?->name ?? $data['customer_name'];
 
         $order = DB::transaction(function () use ($data, $request) {
-            $quantities = collect($data['items'])
-                ->groupBy('product_id')
-                ->map(fn ($items) => $items->sum('quantity'));
+            $productIds = collect($data['items'])
+                ->pluck('product_id')
+                ->unique();
 
-            $products = Product::whereIn('id', $quantities->keys())
+            $products = Product::whereIn('id', $productIds)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
-            if ($products->count() !== $quantities->count()) {
-                throw ValidationException::withMessages([
-                    'items' => 'Uno de los productos ya no está disponible.',
-                ]);
-            }
+            $variantIds = collect($data['items'])
+                ->pluck('variant_id')
+                ->unique();
 
-            foreach ($quantities as $productId => $quantity) {
-                if ($products[$productId]->stock < $quantity) {
-                    throw ValidationException::withMessages([
-                        'items' => "No hay suficientes existencias de {$products[$productId]->name}.",
-                    ]);
-                }
-            }
+            $variants = ProductVariant::whereIn('id', $variantIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $extraIds = collect($data['items'])
+                ->flatMap(fn ($item) => $item['extra_ids'] ?? [])
+                ->unique();
+
+            $extras = Extra::whereIn('id', $extraIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $productQuantities = [];
+            $variantQuantities = [];
+            $extraQuantities = [];
 
             $preparedItems = [];
             $subtotal = 0;
 
             foreach ($data['items'] as $item) {
-                $product = $products[$item['product_id']];
+                $product = $products[$item['product_id']] ?? null;
 
-                $variant = ProductVariant::where('id', $item['variant_id'])
-                    ->where('product_id', $product->id)
-                    ->first();
-
-                if (!$variant) {
+                if (!$product) {
                     throw ValidationException::withMessages([
-                        'items' => "La variante seleccionada para {$product->name} no es válida.",
+                        'items' => 'Uno de los productos ya no está disponible.',
                     ]);
                 }
 
-                $extraIds = $item['extra_ids'] ?? [];
+                $variant = $variants[$item['variant_id']] ?? null;
 
-                $extras = $product->extras()
-                    ->whereIn('extras.id', $extraIds)
-                    ->get();
+                if (!$variant || $variant->product_id !== $product->id) {
+                    throw ValidationException::withMessages([
+                        'items' => "La presentación seleccionada para {$product->name} no es válida.",
+                    ]);
+                }
 
-                if ($extras->count() !== count($extraIds)) {
+                $quantity = $item['quantity'];
+
+                // Acumular existencias del producto o de su presentación.
+                if ($product->category === 'drinks') {
+                    $variantQuantities[$variant->id] =
+                        ($variantQuantities[$variant->id] ?? 0) + $quantity;
+                } else {
+                    $productQuantities[$product->id] =
+                        ($productQuantities[$product->id] ?? 0) + $quantity;
+                }
+
+                $selectedExtraIds = $item['extra_ids'] ?? [];
+
+                $attachedExtraIds = $product->extras()
+                    ->whereIn('extras.id', $selectedExtraIds)
+                    ->pluck('extras.id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+
+                if (count($attachedExtraIds) !== count($selectedExtraIds)) {
                     throw ValidationException::withMessages([
                         'items' => "Uno de los extras seleccionados para {$product->name} no está disponible.",
                     ]);
                 }
 
-                $extrasTotal = $extras->sum(fn ($extra) => (float) $extra->price);
+                $selectedExtras = collect($selectedExtraIds)->map(
+                    fn ($id) => $extras[$id]
+                );
+
+                foreach ($selectedExtraIds as $extraId) {
+                    $extraQuantities[$extraId] =
+                        ($extraQuantities[$extraId] ?? 0) + $quantity;
+                }
+
+                $extrasTotal = $selectedExtras->sum(
+                    fn ($extra) => (float) $extra->price
+                );
 
                 $unitPrice = (float) $product->price
                     + (float) $variant->delta
                     + $extrasTotal;
 
-                $lineTotal = $unitPrice * $item['quantity'];
+                $lineTotal = $unitPrice * $quantity;
 
                 $preparedItems[] = [
                     'product' => $product,
                     'variant' => $variant,
-                    'extras' => $extras,
-                    'quantity' => $item['quantity'],
+                    'extras' => $selectedExtras,
+                    'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'line_total' => $lineTotal,
                 ];
@@ -115,8 +153,52 @@ class OrderController extends Controller
                 $subtotal += $lineTotal;
             }
 
-            foreach ($quantities as $productId => $quantity) {
+            // Verificar existencias de hamburguesas y hot dogs.
+            foreach ($productQuantities as $productId => $quantity) {
+                $product = $products[$productId];
+
+                if ($product->stock < $quantity) {
+                    throw ValidationException::withMessages([
+                        'items' => "No hay suficientes existencias de {$product->name}.",
+                    ]);
+                }
+            }
+
+            // Verificar existencias de cada presentación de bebida.
+            foreach ($variantQuantities as $variantId => $quantity) {
+                $variant = $variants[$variantId];
+
+                if ($variant->stock < $quantity) {
+                    throw ValidationException::withMessages([
+                        'items' => "No hay suficientes existencias de {$variant->name}.",
+                    ]);
+                }
+            }
+
+            // Verificar existencias de cada extra.
+            foreach ($extraQuantities as $extraId => $quantity) {
+                $extra = $extras[$extraId];
+
+                if ($extra->stock < $quantity) {
+                    throw ValidationException::withMessages([
+                        'items' => "No hay suficientes existencias del extra {$extra->name}.",
+                    ]);
+                }
+            }
+
+            // Descontar productos.
+            foreach ($productQuantities as $productId => $quantity) {
                 $products[$productId]->decrement('stock', $quantity);
+            }
+
+            // Descontar presentaciones de bebidas.
+            foreach ($variantQuantities as $variantId => $quantity) {
+                $variants[$variantId]->decrement('stock', $quantity);
+            }
+
+            // Descontar extras.
+            foreach ($extraQuantities as $extraId => $quantity) {
+                $extras[$extraId]->decrement('stock', $quantity);
             }
 
             $shippingCost = $data['service'] === 'delivery' ? 30 : 0;

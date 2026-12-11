@@ -9,6 +9,7 @@ type Extra = {
     id: number
     name: string
     price: number
+    stock: number
 }
 
 const props = defineProps<{
@@ -20,11 +21,16 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     close: []
-    save: [data: { name: string; price: number }]
+    save: [data: {
+        name: string
+        price: number
+        stock: number
+    }]
 }>()
 
 const name = ref('')
-const price = ref(0)
+const price = ref<number | string>(0)
+const stock = ref<number | string>(0)
 
 watch(
     () => props.open,
@@ -33,13 +39,15 @@ watch(
 
         name.value = props.extra?.name ?? ''
         price.value = props.extra?.price ?? 0
+        stock.value = props.extra?.stock ?? 0
     }
 )
 
 function save() {
     emit('save', {
-        name: name.value,
-        price: price.value,
+        name: name.value.trim(),
+        price: Number(price.value),
+        stock: Number(stock.value),
     })
 }
 </script>
@@ -66,13 +74,25 @@ function save() {
             <BaseInput
                 id="extra-price"
                 v-model="price"
-                label="Precio adicional"
+                label="Precio adicional (MXN)"
                 type="number"
                 required
             />
 
             <p v-if="errors?.price" class="text-xs text-red-600">
                 {{ errors.price }}
+            </p>
+
+            <BaseInput
+                id="extra-stock"
+                v-model="stock"
+                label="Existencias disponibles"
+                type="number"
+                required
+            />
+
+            <p v-if="errors?.stock" class="text-xs text-red-600">
+                {{ errors.stock }}
             </p>
 
             <p

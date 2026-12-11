@@ -31,6 +31,7 @@ class ProductController extends Controller
                         'id' => $variant->id,
                         'name' => $variant->name,
                         'delta' => (float) $variant->delta,
+                        'stock' => $variant->stock,
                     ]),
                     'extraIds' => $product->extras->pluck('id')->values(),
                 ]),
@@ -41,6 +42,7 @@ class ProductController extends Controller
                     'id' => $extra->id,
                     'name' => $extra->name,
                     'price' => (float) $extra->price,
+                    'stock' => $extra->stock,
                 ]),
         ]);
     }
@@ -54,9 +56,17 @@ class ProductController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'stock' => ['required', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:5120'],
+
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.name' => ['required', 'string', 'max:100'],
             'variants.*.delta' => ['required', 'numeric', 'min:0'],
+            'variants.*.stock' => [
+                'required_if:category,drinks',
+                'nullable',
+                'integer',
+                'min:0',
+            ],
+
             'extra_ids' => ['nullable', 'array'],
             'extra_ids.*' => ['integer', 'exists:extras,id'],
         ]);
@@ -75,7 +85,16 @@ class ProductController extends Controller
                 'image' => $image,
             ]);
 
-            $product->variants()->createMany($data['variants']);
+            foreach ($data['variants'] as $variant) {
+                $product->variants()->create([
+                    'name' => $variant['name'],
+                    'delta' => $variant['delta'],
+                    'stock' => $data['category'] === 'drinks'
+                        ? $variant['stock']
+                        : 0,
+                ]);
+            }
+
             $product->extras()->sync($data['extra_ids'] ?? []);
         });
 
@@ -91,9 +110,18 @@ class ProductController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'stock' => ['required', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:5120'],
+
             'variants' => ['required', 'array', 'min:1'],
+            'variants.*.id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'variants.*.name' => ['required', 'string', 'max:100'],
             'variants.*.delta' => ['required', 'numeric', 'min:0'],
+            'variants.*.stock' => [
+                'required_if:category,drinks',
+                'nullable',
+                'integer',
+                'min:0',
+            ],
+
             'extra_ids' => ['nullable', 'array'],
             'extra_ids.*' => ['integer', 'exists:extras,id'],
         ]);
@@ -105,13 +133,13 @@ class ProductController extends Controller
                 $image = '/storage/' . $request->file('image')
                     ->store('products', 'public');
 
-                $data['image'] = $image;
-
                 if ($oldImage && str_starts_with($oldImage, '/storage/')) {
                     Storage::disk('public')->delete(
                         substr($oldImage, strlen('/storage/'))
                     );
                 }
+
+                $data['image'] = $image;
             }
 
             $product->update([
@@ -123,8 +151,39 @@ class ProductController extends Controller
                 'image' => $data['image'] ?? $product->image,
             ]);
 
-            $product->variants()->delete();
-            $product->variants()->createMany($data['variants']);
+            $savedVariantIds = [];
+
+            foreach ($data['variants'] as $variantData) {
+                $attributes = [
+                    'name' => $variantData['name'],
+                    'delta' => $variantData['delta'],
+                ];
+
+                if ($data['category'] === 'drinks') {
+                    $attributes['stock'] = $variantData['stock'];
+                }
+
+                if (!empty($variantData['id'])) {
+                    $variant = $product->variants()
+                        ->whereKey($variantData['id'])
+                        ->firstOrFail();
+
+                    $variant->update($attributes);
+                } else {
+                    $variant = $product->variants()->create([
+                        ...$attributes,
+                        'stock' => $data['category'] === 'drinks'
+                            ? $variantData['stock']
+                            : 0,
+                    ]);
+                }
+
+                $savedVariantIds[] = $variant->id;
+            }
+
+            $product->variants()
+                ->whereNotIn('id', $savedVariantIds)
+                ->delete();
 
             $product->extras()->sync($data['extra_ids'] ?? []);
         });
@@ -152,6 +211,7 @@ class ProductController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:extras,name'],
             'price' => ['required', 'numeric', 'min:0'],
+            'stock' => ['required', 'integer', 'min:0'],
         ]);
 
         DB::transaction(function () use ($data) {
@@ -170,6 +230,7 @@ class ProductController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:extras,name,' . $extra->id],
             'price' => ['required', 'numeric', 'min:0'],
+            'stock' => ['required', 'integer', 'min:0'],
         ]);
 
         $extra->update($data);

@@ -6,6 +6,7 @@ type Extra = {
     id: number
     name: string
     price: number
+    stock: number
 }
 
 defineProps<{
@@ -20,11 +21,12 @@ const emit = defineEmits<{
 
 <template>
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[500px] text-left">
+        <table class="w-full min-w-[600px] text-left">
             <thead class="bg-esp-cream text-xs uppercase text-gray-500">
                 <tr>
                     <th class="px-5 py-4">Nombre</th>
                     <th class="px-5 py-4">Precio adicional</th>
+                    <th class="px-5 py-4">Existencias</th>
                     <th class="px-5 py-4 text-right">Acciones</th>
                 </tr>
             </thead>
@@ -41,6 +43,16 @@ const emit = defineEmits<{
 
                     <td class="px-5 py-4 text-sm font-bold text-esp-dark">
                         {{ formatPrice(extra.price) }}
+                    </td>
+
+                    <td class="px-5 py-4 text-sm">
+                        <span
+                            :class="extra.stock <= 6
+                                ? 'font-semibold text-red-600'
+                                : 'text-gray-600'"
+                        >
+                            {{ extra.stock }} disponibles
+                        </span>
                     </td>
 
                     <td class="px-5 py-4">
@@ -67,7 +79,7 @@ const emit = defineEmits<{
                 </tr>
 
                 <tr v-if="!extras.length">
-                    <td colspan="3" class="px-5 py-12 text-center">
+                    <td colspan="4" class="px-5 py-12 text-center">
                         <i class="bi bi-plus-circle text-3xl text-gray-300"></i>
                         <p class="mt-2 text-sm text-gray-500">
                             No se encontraron extras.

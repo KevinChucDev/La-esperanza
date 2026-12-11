@@ -43,9 +43,16 @@ Route::middleware(['auth', 'role:admin'])
 
         // Existencias
         Route::get('/existencias', [InventoryController::class, 'index'])
-        ->name('inventory.index');
+            ->name('inventory.index');
+
         Route::put('/existencias/{product}', [InventoryController::class, 'update'])
-        ->name('inventory.update');
+            ->name('inventory.update');
+
+        Route::put('/existencias/presentacion/{variant}', [InventoryController::class, 'updateVariant'])
+            ->name('inventory.variants.update');
+
+        Route::put('/existencias/extra/{extra}', [InventoryController::class, 'updateExtra'])
+        ->name('inventory.extras.update');
 
         // Ventas
         Route::get('/ventas', [SalesController::class, 'index'])

@@ -49,8 +49,21 @@ const logout = () => router.post('/logout')
                     ? 'bg-[#493329] text-white'
                     : 'text-[#d1c3bc] hover:bg-white/5 hover:text-white'"
             >
-                <i :class="['bi', item.icon]" class="text-lg" aria-hidden="true"></i>
+                <i
+                    :class="['bi', item.icon]"
+                    class="text-lg"
+                    aria-hidden="true"
+                ></i>
+
                 <span>{{ item.label }}</span>
+            </Link>
+
+            <Link
+                href="/"
+                class="flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-[#d1c3bc] transition hover:bg-white/5 hover:text-white"
+            >
+                <i class="bi bi-shop text-lg" aria-hidden="true"></i>
+                <span>Ver página del negocio</span>
             </Link>
         </nav>
 

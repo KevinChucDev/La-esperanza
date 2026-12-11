@@ -23,21 +23,28 @@ class CustomizeController extends Controller
                 'price' => (float) $product->price,
                 'stock' => $product->stock,
                 'image' => $product->image,
+
                 'variants' => $product->variants->map(fn ($variant) => [
                     'id' => $variant->id,
                     'name' => $variant->name,
                     'delta' => (float) $variant->delta,
+                    'stock' => (int) $variant->stock,
                 ]),
+
                 'extraIds' => $product->extras->pluck('id')->values(),
             ]);
 
         return Inertia::render('esp/customer/Customize', [
             'products' => $products,
-            'extras' => Extra::all(['id', 'name', 'price'])->map(fn ($extra) => [
-                'id' => $extra->id,
-                'name' => $extra->name,
-                'price' => (float) $extra->price,
-            ]),
+
+            'extras' => Extra::orderBy('name')
+                ->get(['id', 'name', 'price', 'stock'])
+                ->map(fn ($extra) => [
+                    'id' => $extra->id,
+                    'name' => $extra->name,
+                    'price' => (float) $extra->price,
+                    'stock' => (int) $extra->stock,
+                ]),
         ]);
     }
 }

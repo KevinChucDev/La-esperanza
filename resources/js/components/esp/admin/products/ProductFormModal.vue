@@ -7,8 +7,10 @@ import BaseModal from '@/components/esp/ui/BaseModal.vue'
 import { formatPrice } from '@/lib/formatPrice'
 
 type Variant = {
+    id?: number
     name: string
     delta: number
+    stock: number
 }
 
 type Extra = {
@@ -71,7 +73,9 @@ function resetForm() {
     stock.value = 0
     image.value = null
     imagePreview.value = null
-    variants.value = [{ name: 'Normal', delta: 0 }]
+    variants.value = [
+        { name: 'Normal', delta: 0, stock: 0 },
+    ]
     extraIds.value = []
 }
 
@@ -89,10 +93,12 @@ function loadProduct(product: Product | null) {
 
     variants.value = product.variants.length
         ? product.variants.map(variant => ({
+            id: variant.id,
             name: variant.name,
             delta: Number(variant.delta),
+            stock: Number(variant.stock ?? 0),
         }))
-        : [{ name: 'Normal', delta: 0 }]
+        : [{ name: 'Normal', delta: 0, stock: 0 }]
 
     extraIds.value = [...product.extraIds]
 }
@@ -103,6 +109,20 @@ watch(
         if (open) loadProduct(props.product)
     }
 )
+
+function addVariant() {
+    variants.value.push({
+        name: '',
+        delta: 0,
+        stock: 0,
+    })
+}
+
+function removeVariant(index: number) {
+    if (variants.value.length <= 1) return
+
+    variants.value.splice(index, 1)
+}
 
 function selectImage(event: Event) {
     const target = event.target as HTMLInputElement
@@ -127,8 +147,10 @@ function save() {
         stock: Number(stock.value),
         image: image.value,
         variants: variants.value.map(variant => ({
+            id: variant.id,
             name: variant.name.trim(),
             delta: Number(variant.delta || 0),
+            stock: Number(variant.stock || 0),
         })),
         extra_ids: category.value === 'drinks'
             ? []
@@ -225,7 +247,7 @@ onBeforeUnmount(() => {
                         Precio y existencias
                     </h3>
                     <p class="mt-1 text-xs text-gray-500">
-                        Define el precio inicial y las unidades disponibles.
+                        Define el precio base y las unidades disponibles.
                     </p>
                 </div>
 
@@ -239,6 +261,7 @@ onBeforeUnmount(() => {
                     />
 
                     <BaseInput
+                        v-if="category !== 'drinks'"
                         id="product-stock"
                         v-model="stock"
                         label="Existencias"
@@ -253,6 +276,98 @@ onBeforeUnmount(() => {
 
                 <p v-if="errors?.stock" class="text-xs text-red-600">
                     {{ errors.stock }}
+                </p>
+            </section>
+
+            <!-- Presentaciones de bebidas -->
+            <section
+                v-if="category === 'drinks'"
+                class="space-y-4 rounded-xl border border-esp-border p-4"
+            >
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-esp-dark">
+                            Presentaciones
+                        </h3>
+                        <p class="mt-1 text-xs text-gray-500">
+                            Define los tamaños, precios adicionales y existencias de cada presentación.
+                        </p>
+                    </div>
+
+                    <BaseButton
+                        type="button"
+                        variant="outline"
+                        @click="addVariant"
+                    >
+                        <i class="bi bi-plus-lg"></i>
+                        Agregar
+                    </BaseButton>
+                </div>
+
+                <div
+                    v-for="(variant, index) in variants"
+                    :key="variant.id ?? `new-${index}`"
+                    class="space-y-3 rounded-xl bg-esp-cream/40 p-3"
+                >
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-bold text-esp-dark">
+                            Presentación {{ index + 1 }}
+                        </span>
+
+                        <button
+                            v-if="variants.length > 1"
+                            type="button"
+                            @click="removeVariant(index)"
+                            class="text-sm font-semibold text-red-600 hover:text-red-700"
+                        >
+                            <i class="bi bi-trash me-1"></i>
+                            Quitar
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <BaseInput
+                            :id="`variant-name-${index}`"
+                            v-model="variant.name"
+                            label="Nombre o tamaño"
+                            placeholder="Ej. 600 ml"
+                            required
+                        />
+
+                        <BaseInput
+                            :id="`variant-delta-${index}`"
+                            v-model="variant.delta"
+                            label="Aumento de precio"
+                            type="number"
+                            required
+                        />
+
+                        <BaseInput
+                            :id="`variant-stock-${index}`"
+                            v-model="variant.stock"
+                            label="Existencias"
+                            type="number"
+                            required
+                        />
+                    </div>
+
+                    <p
+                        v-if="errors?.[`variants.${index}.name`]"
+                        class="text-xs text-red-600"
+                    >
+                        {{ errors[`variants.${index}.name`] }}
+                    </p>
+
+                    <p
+                        v-if="errors?.[`variants.${index}.stock`]"
+                        class="text-xs text-red-600"
+                    >
+                        {{ errors[`variants.${index}.stock`] }}
+                    </p>
+                </div>
+
+                <p v-if="errors?.variants" class="text-xs text-red-600">
+                    {{ errors.variants }}
                 </p>
             </section>
 

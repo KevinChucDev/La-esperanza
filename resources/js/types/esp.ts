@@ -7,12 +7,14 @@ export interface Variant {
     id: number
     name: string
     delta: number
+    stock: number
 }
 
 export interface Extra {
     id: number
     name: string
     price: number
+    stock: number
 }
 
 export interface Product {
@@ -24,6 +26,7 @@ export interface Product {
     stock: number
     image?: string | null
     variants: Variant[]
+    extras?: Extra[]
     extraIds: number[]
 }
 

@@ -7,15 +7,11 @@ const STORAGE_KEY = 'esp_order_items'
 export const MAX_ORDER_ITEM_QUANTITY = 20
 
 function loadInitialItems(): OrderItem[] {
-    if (typeof window === 'undefined') {
-        return []
-    }
+    if (typeof window === 'undefined') return []
 
     try {
         const raw = window.localStorage.getItem(STORAGE_KEY)
-        if (!raw) {
-            return []
-        }
+        if (!raw) return []
 
         const parsed = JSON.parse(raw)
         return Array.isArray(parsed) ? parsed : []
@@ -28,15 +24,13 @@ const orderItems = ref<OrderItem[]>(loadInitialItems())
 
 watch(
     orderItems,
-    (items) => {
-        if (typeof window === 'undefined') {
-            return
-        }
+    items => {
+        if (typeof window === 'undefined') return
 
         try {
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
         } catch {
-            // Ignora errores de cuota o modo privado
+            // Ignora errores de almacenamiento.
         }
     },
     { deep: true }
@@ -48,6 +42,7 @@ export function calculateUnitPrice(
     extras: Extra[]
 ): number {
     const extrasTotal = extras.reduce((sum, extra) => sum + extra.price, 0)
+
     return Math.max(0, product.price + variant.delta + extrasTotal)
 }
 
@@ -90,23 +85,75 @@ export function useOrder() {
 
     const formattedSubtotal = computed(() => formatPrice(subtotal.value))
 
-    function getReservedQuantity(productId: number, excludeIndex?: number): number {
+    function getReservedProductQuantity(
+        productId: number,
+        excludeIndex?: number
+    ): number {
         return orderItems.value.reduce((sum, item, index) => {
-            if (excludeIndex !== undefined && index === excludeIndex) {
-                return sum
-            }
+            if (excludeIndex !== undefined && index === excludeIndex) return sum
 
-            return item.product.id === productId ? sum + item.quantity : sum
+            return item.product.id === productId
+                ? sum + item.quantity
+                : sum
         }, 0)
     }
 
-    function getMaxAllowedQuantity(product: Product, excludeIndex?: number): number {
-        const remainingStock = Math.max(
-            0,
-            product.stock - getReservedQuantity(product.id, excludeIndex)
-        )
+    function getReservedVariantQuantity(
+        variantId: number,
+        excludeIndex?: number
+    ): number {
+        return orderItems.value.reduce((sum, item, index) => {
+            if (excludeIndex !== undefined && index === excludeIndex) return sum
 
-        return Math.min(MAX_ORDER_ITEM_QUANTITY, remainingStock)
+            return item.variant.id === variantId
+                ? sum + item.quantity
+                : sum
+        }, 0)
+    }
+
+    function getReservedExtraQuantity(
+        extraId: number,
+        excludeIndex?: number
+    ): number {
+        return orderItems.value.reduce((sum, item, index) => {
+            if (excludeIndex !== undefined && index === excludeIndex) return sum
+
+            const hasExtra = item.extras.some(extra => extra.id === extraId)
+
+            return hasExtra ? sum + item.quantity : sum
+        }, 0)
+    }
+
+    function getMaxAllowedQuantity(
+        product: Product,
+        excludeIndex?: number,
+        variant?: Variant,
+        extras: Extra[] = []
+    ): number {
+        let available = MAX_ORDER_ITEM_QUANTITY
+
+        if (product.category === 'drinks') {
+            if (!variant) return 0
+
+            available = Math.min(
+                available,
+                variant.stock - getReservedVariantQuantity(variant.id, excludeIndex)
+            )
+        } else {
+            available = Math.min(
+                available,
+                product.stock - getReservedProductQuantity(product.id, excludeIndex)
+            )
+        }
+
+        for (const extra of extras) {
+            available = Math.min(
+                available,
+                extra.stock - getReservedExtraQuantity(extra.id, excludeIndex)
+            )
+        }
+
+        return Math.max(0, available)
     }
 
     function addItem(
@@ -115,33 +162,28 @@ export function useOrder() {
         extras: Extra[] = [],
         quantity = 1
     ): boolean {
-        const existingIndex = orderItems.value.findIndex(item =>
-            hasSameConfiguration(item, product, variant, extras)
+        const maxAllowed = getMaxAllowedQuantity(
+            product,
+            undefined,
+            variant,
+            extras
         )
 
-        const maxAllowed = getMaxAllowedQuantity(product)
+        if (maxAllowed <= 0) return false
 
-        if (maxAllowed <= 0) {
-            return false
-        }
+        const safeQuantity = Math.min(Math.max(1, quantity), maxAllowed)
 
-        const safeQuantity = Math.min(
-            Math.max(1, quantity),
-            maxAllowed
+        const existingIndex = orderItems.value.findIndex(item =>
+            hasSameConfiguration(item, product, variant, extras)
         )
 
         const unitPrice = calculateUnitPrice(product, variant, extras)
 
         if (existingIndex !== -1) {
             const existingItem = orderItems.value[existingIndex]
-            const newQuantity = Math.min(
-                existingItem.quantity + safeQuantity,
-                existingItem.quantity + maxAllowed
-            )
+            const newQuantity = existingItem.quantity + safeQuantity
 
-            if (newQuantity === existingItem.quantity) {
-                return false
-            }
+            if (newQuantity === existingItem.quantity) return false
 
             existingItem.quantity = newQuantity
             return true
@@ -166,19 +208,20 @@ export function useOrder() {
         extras: Extra[] = [],
         quantity = 1
     ): boolean {
-        if (index < 0 || index >= orderItems.value.length) {
-            return false
-        }
+        if (index < 0 || index >= orderItems.value.length) return false
 
         const current = orderItems.value[index]
-        const maxAllowed = getMaxAllowedQuantity(product, index)
 
-        if (maxAllowed <= 0) {
-            return false
-        }
+        const maxAllowed = getMaxAllowedQuantity(
+            product,
+            index,
+            variant,
+            extras
+        )
+
+        if (maxAllowed <= 0) return false
 
         const safeQuantity = Math.min(Math.max(1, quantity), maxAllowed)
-        const unitPrice = calculateUnitPrice(product, variant, extras)
 
         orderItems.value[index] = {
             id: current.id,
@@ -186,16 +229,14 @@ export function useOrder() {
             variant,
             extras,
             quantity: safeQuantity,
-            unitPrice
+            unitPrice: calculateUnitPrice(product, variant, extras)
         }
 
         return true
     }
 
     function removeItem(index: number): void {
-        if (index < 0 || index >= orderItems.value.length) {
-            return
-        }
+        if (index < 0 || index >= orderItems.value.length) return
 
         orderItems.value.splice(index, 1)
     }
@@ -209,7 +250,9 @@ export function useOrder() {
         totalUnits,
         subtotal,
         formattedSubtotal,
-        getReservedQuantity,
+        getReservedProductQuantity,
+        getReservedVariantQuantity,
+        getReservedExtraQuantity,
         getMaxAllowedQuantity,
         addItem,
         updateItem,
